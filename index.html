@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OSI Model Animation - Encapsulation & Decapsulation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+        }
+        
+        .layer-box {
+            transition: all 0.3s ease;
+        }
+
+        .packet-container {
+            position: absolute;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: top 0.6s ease-in-out, left 0.6s ease-in-out, transform 0.6s ease-in-out;
+            z-index: 50;
+            height: 48px;
+            transform: translate(-50%, -50%); /* Center on the point */
+        }
+
+        .header-block {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.8rem;
+            color: white;
+            border-right: 1px solid rgba(255,255,255,0.2);
+            transition: width 0.3s ease, opacity 0.3s ease;
+            white-space: nowrap;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .header-block:first-child {
+            border-top-left-radius: 4px;
+            border-bottom-left-radius: 4px;
+        }
+
+        .data-block {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #f1f5f9;
+            color: #0f172a;
+            font-weight: bold;
+            padding: 0 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .trailer-block {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.8rem;
+            color: white;
+            border-left: 1px solid rgba(255,255,255,0.2);
+            border-top-right-radius: 4px;
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .bits-stream {
+            font-family: monospace;
+            font-size: 1.2rem;
+            color: #22d3ee;
+            letter-spacing: 2px;
+            white-space: nowrap;
+            text-shadow: 0 0 8px rgba(34, 211, 238, 0.8);
+            animation: pulse-glow 1.5s infinite;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 1; text-shadow: 0 0 8px rgba(34, 211, 238, 0.8); }
+            50% { opacity: 0.6; text-shadow: 0 0 2px rgba(34, 211, 238, 0.4); }
+        }
+
+        /* Layer Colors */
+        .color-l7 { background-color: #ec4899; } /* Application */
+        .color-l6 { background-color: #a855f7; } /* Presentation */
+        .color-l5 { background-color: #6366f1; } /* Session */
+        .color-l4 { background-color: #3b82f6; } /* Transport */
+        .color-l3 { background-color: #14b8a6; } /* Network */
+        .color-l2 { background-color: #22c55e; } /* Data Link */
+        .color-l1 { background-color: #eab308; } /* Physical */
+
+        .active-layer {
+            box-shadow: 0 0 15px 5px rgba(255, 255, 255, 0.2);
+            transform: scale(1.02);
+            z-index: 10;
+        }
+
+        #line-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen">
+
+    <!-- Header & Controls -->
+    <header class="bg-slate-900 border-b border-slate-700 p-4 shadow-md z-10 flex flex-col sm:flex-row justify-between items-center gap-4 shrink-0">
+        <div>
+            <h1 class="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">OSI Model Interactive Simulator</h1>
+            <p class="text-slate-400 text-sm">Encapsulation & Decapsulation Journey</p>
+        </div>
+        
+        <div class="flex items-center gap-3 bg-slate-800 p-2 rounded-lg border border-slate-700">
+            <button id="btn-reset" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded text-sm font-semibold transition flex items-center gap-2">
+                <i class="fas fa-undo"></i> Reset
+            </button>
+            <button id="btn-prev" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded text-sm font-semibold transition flex items-center gap-2">
+                <i class="fas fa-step-backward"></i> Prev
+            </button>
+            <button id="btn-play" class="px-6 py-2 bg-blue-600 hover:bg-blue-500 rounded text-sm font-bold shadow-lg shadow-blue-500/30 transition flex items-center gap-2 w-28 justify-center">
+                <i class="fas fa-play"></i> Auto
+            </button>
+            <button id="btn-next" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded text-sm font-semibold transition flex items-center gap-2">
+                Next <i class="fas fa-step-forward"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Animation Area -->
+    <main class="flex-grow relative flex p-6 overflow-hidden bg-slate-800/50" id="main-area">
+        <canvas id="line-canvas"></canvas>
+
+        <!-- Sender Stack (Left) -->
+        <div class="flex flex-col w-1/4 h-full justify-between z-10" id="sender-stack">
+            <h2 class="text-center font-bold text-xl text-slate-300 mb-2 uppercase tracking-widest border-b border-slate-600 pb-2">Sender</h2>
+            <!-- Layers injected via JS -->
+        </div>
+
+        <!-- Medium Area (Center) -->
+        <div class="w-2/4 h-full relative z-10 flex flex-col justify-end items-center pb-8">
+            <div class="text-slate-500 text-sm uppercase tracking-widest font-semibold flex items-center gap-2 mb-2">
+                <i class="fas fa-network-wired"></i> Physical Network Medium
+            </div>
+            <div class="w-full h-1 bg-gradient-to-r from-yellow-500/0 via-yellow-500 to-yellow-500/0 rounded-full"></div>
+        </div>
+
+        <!-- Receiver Stack (Right) -->
+        <div class="flex flex-col w-1/4 h-full justify-between z-10" id="receiver-stack">
+            <h2 class="text-center font-bold text-xl text-slate-300 mb-2 uppercase tracking-widest border-b border-slate-600 pb-2">Receiver</h2>
+            <!-- Layers injected via JS -->
+        </div>
+
+        <!-- Moving Packet Component -->
+        <div id="packet" class="packet-container">
+            <!-- Packet contents injected via JS -->
+        </div>
+    </main>
+
+    <!-- Information Panel -->
+    <footer class="bg-slate-900 border-t border-slate-700 p-6 z-10 shrink-0 min-h-[160px]">
+        <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <div class="col-span-1 border-r border-slate-700 pr-4">
+                <div class="text-slate-400 text-xs uppercase tracking-wider mb-1">Current State</div>
+                <div class="flex items-center gap-3 mb-2">
+                    <span id="info-side" class="px-2 py-1 bg-slate-800 rounded text-xs font-bold border border-slate-600">Sender</span>
+                    <span id="info-action" class="px-2 py-1 bg-blue-900/50 text-blue-400 rounded text-xs font-bold border border-blue-800">Encapsulation</span>
+                </div>
+                <div class="text-2xl font-bold" id="info-layer">Layer 7: Application</div>
+            </div>
+
+            <div class="col-span-1 md:col-span-2 flex flex-col justify-center">
+                <div class="flex justify-between items-end mb-2">
+                    <div class="text-slate-400 text-xs uppercase tracking-wider">Protocol Data Unit (PDU)</div>
+                    <div id="info-pdu" class="font-mono bg-slate-800 px-3 py-1 rounded text-emerald-400 font-bold border border-slate-700">DATA</div>
+                </div>
+                <div class="bg-slate-800 p-4 rounded-lg border border-slate-700 text-slate-300 leading-relaxed text-sm" id="info-desc">
+                    User data is generated by the network application. It begins its journey down the OSI stack.
+                </div>
+            </div>
+
+        </div>
+    </footer>
+
+    <script>
+        const layers = [
+            { num: 7, name: 'Application', colorClass: 'color-l7' },
+            { num: 6, name: 'Presentation', colorClass: 'color-l6' },
+            { num: 5, name: 'Session', colorClass: 'color-l5' },
+            { num: 4, name: 'Transport', colorClass: 'color-l4' },
+            { num: 3, name: 'Network', colorClass: 'color-l3' },
+            { num: 2, name: 'Data Link', colorClass: 'color-l2' },
+            { num: 1, name: 'Physical', colorClass: 'color-l1' }
+        ];
+
+        // 15 Steps to represent the full journey
+        const steps = [
+            { 
+                side: 'sender', layerIndex: 0, pdu: 'DATA', action: 'Encapsulation',
+                layerName: 'Layer 7: Application',
+                desc: 'User interacts with an application (like a web browser). Data is created and begins its journey.',
+                headers: [], trailer: false, bits: false 
+            },
+            { 
+                side: 'sender', layerIndex: 1, pdu: 'DATA', action: 'Encapsulation',
+                layerName: 'Layer 6: Presentation',
+                desc: 'Data is translated into a standard format, compressed, and optionally encrypted. Layer 6 Header (L6H) is added.',
+                headers: ['L6H'], trailer: false, bits: false 
+            },
+            { 
+                side: 'sender', layerIndex: 2, pdu: 'DATA', action: 'Encapsulation',
+                layerName: 'Layer 5: Session',
+                desc: 'Manages dialogue between applications. Layer 5 Header (L5H) is added to handle session establishment and teardown.',
+                headers: ['L5H', 'L6H'], trailer: false, bits: false 
+            },
+            { 
+                side: 'sender', layerIndex: 3, pdu: 'SEGMENT', action: 'Encapsulation',
+                layerName: 'Layer 4: Transport',
+                desc: 'Data is broken into Segments. Layer 4 Header (L4H) is added, containing Source and Destination Ports (e.g., TCP or UDP) for application delivery.',
+                headers: ['L4H', 'L5H', 'L6H'], trailer: false, bits: false 
+            },
+            { 
+                side: 'sender', layerIndex: 4, pdu: 'PACKET', action: 'Encapsulation',
+                layerName: 'Layer 3: Network',
+                desc: 'Segment is encapsulated into a Packet. Layer 3 Header (L3H) is added, containing Source and Destination IP Addresses for routing across networks.',
+                headers: ['L3H', 'L4H', 'L5H', 'L6H'], trailer: false, bits: false 
+            },
+            { 
+                side: 'sender', layerIndex: 5, pdu: 'FRAME', action: 'Encapsulation',
+                layerName: 'Layer 2: Data Link',
+                desc: 'Packet is encapsulated into a Frame. Layer 2 Header (L2H - MAC Addresses) and a Trailer (FCS - for error checking) are added for local node-to-node delivery.',
+                headers: ['L2H', 'L3H', 'L4H', 'L5H', 'L6H'], trailer: true, bits: false 
+            },
+            { 
+                side: 'sender', layerIndex: 6, pdu: 'BITS', action: 'Transmission',
+                layerName: 'Layer 1: Physical',
+                desc: 'The entire Frame is converted into raw binary signals (1s and 0s) to be placed onto the physical medium.',
+                headers: [], trailer: false, bits: true 
+            },
+            { 
+                side: 'medium', layerIndex: 6, pdu: 'BITS', action: 'Transmission',
+                layerName: 'Network Medium',
+                desc: 'Binary bits travel across cables, fiber optics, or wireless frequencies towards the destination.',
+                headers: [], trailer: false, bits: true 
+            },
+            { 
+                side: 'receiver', layerIndex: 6, pdu: 'BITS', action: 'Reception',
+                layerName: 'Layer 1: Physical',
+                desc: 'The receiving hardware detects the electrical, optical, or radio signals and reassembles them back into binary data.',
+                headers: [], trailer: false, bits: true 
+            },
+            { 
+                side: 'receiver', layerIndex: 5, pdu: 'FRAME', action: 'Decapsulation',
+                layerName: 'Layer 2: Data Link',
+                desc: 'Reconstructs the Frame. Checks the Trailer (FCS) for errors. If valid and MAC matches, it strips the L2H and Trailer, passing the Packet up.',
+                headers: ['L2H', 'L3H', 'L4H', 'L5H', 'L6H'], trailer: true, bits: false 
+            },
+            { 
+                side: 'receiver', layerIndex: 4, pdu: 'PACKET', action: 'Decapsulation',
+                layerName: 'Layer 3: Network',
+                desc: 'Checks the Destination IP Address. If it matches, the router/host strips the L3H and passes the remaining Segment up.',
+                headers: ['L3H', 'L4H', 'L5H', 'L6H'], trailer: false, bits: false 
+            },
+            { 
+                side: 'receiver', layerIndex: 3, pdu: 'SEGMENT', action: 'Decapsulation',
+                layerName: 'Layer 4: Transport',
+                desc: 'Examines the Destination Port to determine which application gets the data. Reassembles out-of-order segments, strips L4H, and passes up.',
+                headers: ['L4H', 'L5H', 'L6H'], trailer: false, bits: false 
+            },
+            { 
+                side: 'receiver', layerIndex: 2, pdu: 'DATA', action: 'Decapsulation',
+                layerName: 'Layer 5: Session',
+                desc: 'Session data is managed. The L5H is processed and stripped off.',
+                headers: ['L5H', 'L6H'], trailer: false, bits: false 
+            },
+            { 
+                side: 'receiver', layerIndex: 1, pdu: 'DATA', action: 'Decapsulation',
+                layerName: 'Layer 6: Presentation',
+                desc: 'Data is decrypted or decompressed back into a raw format the application understands. L6H is stripped.',
+                headers: ['L6H'], trailer: false, bits: false 
+            },
+            { 
+                side: 'receiver', layerIndex: 0, pdu: 'DATA', action: 'Decapsulation',
+                layerName: 'Layer 7: Application',
+                desc: 'The pure, original data payload is finally delivered to the destination application (e.g., email appears, webpage loads).',
+                headers: [], trailer: false, bits: false 
+            }
+        ];
+
+        let currentStep = 0;
+        let isPlaying = false;
+        let playInterval;
+
+        // DOM Elements
+        const senderStack = document.getElementById('sender-stack');
+        const receiverStack = document.getElementById('receiver-stack');
+        const packet = document.getElementById('packet');
+        const mainArea = document.getElementById('main-area');
+        
+        // Info panel elements
+        const infoSide = document.getElementById('info-side');
+        const infoAction = document.getElementById('info-action');
+        const infoLayer = document.getElementById('info-layer');
+        const infoPdu = document.getElementById('info-pdu');
+        const infoDesc = document.getElementById('info-desc');
+
+        // Buttons
+        const btnPrev = document.getElementById('btn-prev');
+        const btnNext = document.getElementById('btn-next');
+        const btnPlay = document.getElementById('btn-play');
+        const btnReset = document.getElementById('btn-reset');
+
+        // Maps to track layer DOM elements to calculate positions
+        const senderLayerElements = [];
+        const receiverLayerElements = [];
+
+        function init() {
+            // Build layer stacks
+            layers.forEach((layer, index) => {
+                // Sender Box
+                const senderDiv = document.createElement('div');
+                senderDiv.className = `layer-box flex-1 flex items-center justify-center m-1 rounded border border-slate-600 bg-slate-800 relative z-20`;
+                senderDiv.innerHTML = `<span class="px-2 py-1 text-xs font-bold rounded bg-slate-900 absolute left-2 text-slate-400 border border-slate-700">L${layer.num}</span> <span class="font-semibold tracking-wide">${layer.name}</span>`;
+                senderStack.appendChild(senderDiv);
+                senderLayerElements.push(senderDiv);
+
+                // Receiver Box
+                const receiverDiv = document.createElement('div');
+                receiverDiv.className = `layer-box flex-1 flex items-center justify-center m-1 rounded border border-slate-600 bg-slate-800 relative z-20`;
+                receiverDiv.innerHTML = `<span class="px-2 py-1 text-xs font-bold rounded bg-slate-900 absolute right-2 text-slate-400 border border-slate-700">L${layer.num}</span> <span class="font-semibold tracking-wide">${layer.name}</span>`;
+                receiverStack.appendChild(receiverDiv);
+                receiverLayerElements.push(receiverDiv);
+            });
+
+            // Initialize position after short delay to ensure DOM is rendered
+            setTimeout(() => {
+                updateVisuals(0);
+                drawConnectionLines();
+            }, 100);
+            
+            // Handle window resize
+            window.addEventListener('resize', () => {
+                updateVisuals(currentStep, true);
+                drawConnectionLines();
+            });
+        }
+
+        // Configuration for Header Blocks
+        const headerConfigs = {
+            'L6H': { width: '40px', color: 'color-l6' },
+            'L5H': { width: '40px', color: 'color-l5' },
+            'L4H': { width: '40px', color: 'color-l4' },
+            'L3H': { width: '40px', color: 'color-l3' },
+            'L2H': { width: '40px', color: 'color-l2' },
+            'L2T': { width: '40px', color: 'color-l2' }
+        };
+
+        function updateVisuals(stepIndex, instant = false) {
+            const step = steps[stepIndex];
+            
+            if(instant) {
+                packet.style.transition = 'none';
+            } else {
+                packet.style.transition = 'top 0.6s ease-in-out, left 0.6s ease-in-out, transform 0.6s ease-in-out';
+            }
+
+            // 1. Highlight Active Layer
+            senderLayerElements.forEach(el => el.classList.remove('active-layer', ...layers.map(l=>l.colorClass)));
+            receiverLayerElements.forEach(el => el.classList.remove('active-layer', ...layers.map(l=>l.colorClass)));
+
+            let activeElement;
+            if (step.side === 'sender') {
+                activeElement = senderLayerElements[step.layerIndex];
+                activeElement.classList.add('active-layer', layers[step.layerIndex].colorClass);
+            } else if (step.side === 'receiver') {
+                activeElement = receiverLayerElements[step.layerIndex];
+                activeElement.classList.add('active-layer', layers[step.layerIndex].colorClass);
+            }
+
+            // 2. Position the Packet
+            const mainRect = mainArea.getBoundingClientRect();
+            let targetX, targetY;
+
+            if (step.side === 'sender') {
+                const elRect = activeElement.getBoundingClientRect();
+                targetX = elRect.right + 150; // Move it to the right of the sender stack
+                targetY = elRect.top - mainRect.top + (elRect.height / 2);
+            } else if (step.side === 'receiver') {
+                const elRect = activeElement.getBoundingClientRect();
+                targetX = elRect.left - 150; // Move it to the left of the receiver stack
+                targetY = elRect.top - mainRect.top + (elRect.height / 2);
+            } else { // medium
+                targetX = mainRect.width / 2;
+                targetY = mainRect.height - 40; // Bottom area
+            }
+
+            packet.style.left = `${targetX}px`;
+            packet.style.top = `${targetY}px`;
+
+            // 3. Build Packet Content
+            packet.innerHTML = ''; // Clear current
+
+            // Add Floating PDU Label
+            const pduLabel = document.createElement('div');
+            pduLabel.className = 'absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-800/90 border border-slate-500 px-2 py-0.5 rounded text-[0.7rem] font-mono font-bold shadow-lg z-50 transition-colors duration-300 pointer-events-none';
+            pduLabel.innerHTML = `PDU: <span class="tracking-widest">${step.pdu}</span>`;
+            
+            if(step.pdu === 'DATA') pduLabel.classList.add('text-emerald-400');
+            else if(step.pdu === 'SEGMENT') pduLabel.classList.add('text-blue-400');
+            else if(step.pdu === 'PACKET') pduLabel.classList.add('text-teal-400');
+            else if(step.pdu === 'FRAME') pduLabel.classList.add('text-green-400');
+            else if(step.pdu === 'BITS') pduLabel.classList.add('text-yellow-400');
+
+            packet.appendChild(pduLabel);
+
+            if (step.bits) {
+                const bitsContainer = document.createElement('div');
+                bitsContainer.className = 'bits-stream';
+                bitsContainer.innerHTML = `<i class="fas fa-bolt mr-2 text-yellow-400"></i>10110010 01011101 11001010`;
+                packet.appendChild(bitsContainer);
+            } else {
+                // Prepend Headers
+                step.headers.forEach(h => {
+                    const block = document.createElement('div');
+                    block.className = `header-block ${headerConfigs[h].color}`;
+                    block.style.width = headerConfigs[h].width;
+                    block.textContent = h;
+                    packet.appendChild(block);
+                });
+
+                // Core Data Block
+                const dataBlock = document.createElement('div');
+                dataBlock.className = `data-block ${step.headers.length === 0 && !step.trailer ? 'rounded' : ''}`;
+                dataBlock.textContent = 'DATA PAYLOAD';
+                
+                // If it's pure data, round the right side. If trailer exists, right is square.
+                if(step.headers.length > 0 && !step.trailer) dataBlock.style.borderTopRightRadius = '4px', dataBlock.style.borderBottomRightRadius = '4px';
+                
+                packet.appendChild(dataBlock);
+
+                // Append Trailer
+                if (step.trailer) {
+                    const block = document.createElement('div');
+                    block.className = `trailer-block ${headerConfigs['L2T'].color}`;
+                    block.style.width = headerConfigs['L2T'].width;
+                    block.textContent = 'FCS';
+                    packet.appendChild(block);
+                }
+            }
+
+            // 4. Update Information Panel
+            infoSide.textContent = step.side === 'medium' ? 'Network' : (step.side.charAt(0).toUpperCase() + step.side.slice(1));
+            infoAction.textContent = step.action;
+            
+            // Adjust action color based on action
+            infoAction.className = 'px-2 py-1 rounded text-xs font-bold border ';
+            if(step.action === 'Encapsulation') infoAction.classList.add('bg-blue-900/50', 'text-blue-400', 'border-blue-800');
+            else if(step.action === 'Decapsulation') infoAction.classList.add('bg-purple-900/50', 'text-purple-400', 'border-purple-800');
+            else infoAction.classList.add('bg-yellow-900/50', 'text-yellow-400', 'border-yellow-800');
+
+            infoLayer.textContent = step.layerName;
+            infoPdu.textContent = step.pdu;
+            infoDesc.innerHTML = step.desc;
+
+            // PDU coloring
+            infoPdu.className = 'font-mono bg-slate-800 px-3 py-1 rounded font-bold border border-slate-700 ';
+            if(step.pdu === 'DATA') infoPdu.classList.add('text-emerald-400');
+            else if(step.pdu === 'SEGMENT') infoPdu.classList.add('text-blue-400');
+            else if(step.pdu === 'PACKET') infoPdu.classList.add('text-teal-400');
+            else if(step.pdu === 'FRAME') infoPdu.classList.add('text-green-400');
+            else if(step.pdu === 'BITS') infoPdu.classList.add('text-yellow-400');
+
+            // Restore transition after instant jump
+            if(instant) {
+                setTimeout(() => { packet.style.transition = 'top 0.6s ease-in-out, left 0.6s ease-in-out, transform 0.6s ease-in-out'; }, 50);
+            }
+
+            // Update button states
+            btnPrev.disabled = currentStep === 0;
+            btnNext.disabled = currentStep === steps.length - 1;
+            btnPrev.style.opacity = currentStep === 0 ? '0.5' : '1';
+            btnNext.style.opacity = currentStep === steps.length - 1 ? '0.5' : '1';
+        }
+
+        function drawConnectionLines() {
+            const canvas = document.getElementById('line-canvas');
+            const ctx = canvas.getContext('2d');
+            const rect = mainArea.getBoundingClientRect();
+            
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.setLineDash([5, 5]);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+
+            // Draw horizontal lines between matching layers
+            for(let i=0; i<layers.length; i++) {
+                const sEl = senderLayerElements[i].getBoundingClientRect();
+                const rEl = receiverLayerElements[i].getBoundingClientRect();
+
+                const yS = sEl.top - rect.top + sEl.height/2;
+                const xS = sEl.right - rect.left;
+                const xR = rEl.left - rect.left;
+
+                ctx.beginPath();
+                ctx.moveTo(xS, yS);
+                ctx.lineTo(xR, yS);
+                ctx.stroke();
+            }
+        }
+
+        // Controls
+        function nextStep() {
+            if (currentStep < steps.length - 1) {
+                currentStep++;
+                updateVisuals(currentStep);
+            } else if (isPlaying) {
+                togglePlay(); // Stop if reached end
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                updateVisuals(currentStep);
+            }
+        }
+
+        function reset() {
+            if (isPlaying) togglePlay();
+            currentStep = 0;
+            updateVisuals(currentStep, true); // Instant jump
+        }
+
+        function togglePlay() {
+            isPlaying = !isPlaying;
+            if (isPlaying) {
+                btnPlay.innerHTML = '<i class="fas fa-pause"></i> Pause';
+                btnPlay.classList.replace('bg-blue-600', 'bg-amber-600');
+                btnPlay.classList.replace('hover:bg-blue-500', 'hover:bg-amber-500');
+                btnPlay.classList.replace('shadow-blue-500/30', 'shadow-amber-500/30');
+                
+                // If at the end, restart automatically
+                if (currentStep === steps.length - 1) {
+                    reset();
+                    // Slight delay before restarting play loop
+                    setTimeout(() => {
+                        if(isPlaying) {
+                            nextStep();
+                            playInterval = setInterval(nextStep, 1500);
+                        }
+                    }, 500);
+                } else {
+                    nextStep();
+                    playInterval = setInterval(nextStep, 1800); // 1.8s per step
+                }
+            } else {
+                btnPlay.innerHTML = '<i class="fas fa-play"></i> Auto';
+                btnPlay.classList.replace('bg-amber-600', 'bg-blue-600');
+                btnPlay.classList.replace('hover:bg-amber-500', 'hover:bg-blue-500');
+                btnPlay.classList.replace('shadow-amber-500/30', 'shadow-blue-500/30');
+                clearInterval(playInterval);
+            }
+        }
+
+        // Event Listeners
+        btnNext.addEventListener('click', () => {
+            if(isPlaying) togglePlay();
+            nextStep();
+        });
+        btnPrev.addEventListener('click', () => {
+            if(isPlaying) togglePlay();
+            prevStep();
+        });
+        btnReset.addEventListener('click', reset);
+        btnPlay.addEventListener('click', togglePlay);
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if(e.key === 'ArrowRight') {
+                if(isPlaying) togglePlay();
+                nextStep();
+            } else if (e.key === 'ArrowLeft') {
+                if(isPlaying) togglePlay();
+                prevStep();
+            } else if (e.key === ' ') {
+                e.preventDefault();
+                togglePlay();
+            }
+        });
+
+        // Initialize application
+        window.onload = init;
+
+    </script>
+</body>
+</html>
